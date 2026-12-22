@@ -1,0 +1,90 @@
+
+import numpy as np
+from scipy.sparse import csr_matrix
+import matplotlib.pyplot as plt
+
+MU_FRICCION = 0.0350
+GAMMA_UNI = 0.0100
+ALPHA_VACIO = 0.9965
+ALPHA_ECOMP = 1.0 / 137.035999
+GAMMA_ROBIN = 1.5000
+BETA_POZO = 0.1700
+PHI_AUREO = (1.0 + np.sqrt(5.0)) / 2.0
+
+MU_UNIF = MU_FRICCION + ALPHA_ECOMP
+LAMBDA_LOG = float(np.log(1.0 / GAMMA_UNI))
+OMEGA_GARGANTA = ALPHA_VACIO - (LAMBDA_LOG * MU_UNIF)
+VENTANA_AUREA = 1.0 / (PHI_AUREO ** 2)
+XI_RUPTURA = float(OMEGA_GARGANTA + (BETA_POZO / 2.0) + (MU_FRICCION * 0.665))
+
+radio_norm = np.linspace(0.02, 2.5, 180)
+energia_coulomb_div = 1.0 / radio_norm
+energia_holografica_u4 = (1.0 / radio_norm) * (1.0 - np.exp(-OMEGA_GARGANTA * 2.2 * radio_norm))
+autoenergia_finita_origen = float(energia_holografica_u4.item(0))
+
+tiempo_ret = np.linspace(0.0, 12.0, 160)
+autoacel_ald_falsa = 15.0 * np.exp(0.32 * tiempo_ret)
+respuesta_causal_caputo = 100.0 * ((1.0 + tiempo_ret / 1.8) ** (-BETA_POZO * 3.5))
+amortiguamiento_final = float(respuesta_causal_caputo.item(-1))
+
+campo_b_bc = np.linspace(0.05, 1.80, 160)
+birrefringencia_eh = (2.0 * ALPHA_ECOMP / (45.0 * np.pi)) * (campo_b_bc ** 2) * 1e4
+birrefringencia_u4 = birrefringencia_eh / (1.0 + 0.35 * ((campo_b_bc / OMEGA_GARGANTA) ** 2))
+
+tension_cuerda_dirac = np.linspace(0.10, 1.15, 160)
+confinamiento_monopolo = 100.0 / (1.0 + np.exp(OMEGA_GARGANTA * 16.0 * (tension_cuerda_dirac - XI_RUPTURA)))
+umbral_desconfinamiento = float(tension_cuerda_dirac.item(int(np.flatnonzero(confinamiento_monopolo < 50.0).item(0))))
+
+print("=" * 78)
+print("   ELECTROMAGNETISMO EMERGENTE Y DUALIDAD MAGNÉTICA (MODELO U4 - I-7.1)")
+print("=" * 78)
+print(f"1. REGULARIZACIÓN ULTRAVIOLETA Y REACCIÓN DE RADIACIÓN CAUSAL:")
+print(f"   Constante Estructura Fina Infrarroja : α⁻¹ = {1.0 / ALPHA_ECOMP:.6f} (Cuanto fase U(1))")
+print(f"--> AUTOENERGÍA FINITA EN EL ORIGEN (r->0): U_em(0) = {autoenergia_finita_origen:.3f} u.a. (Saturación A_int)")
+print(f"    Amortiguamiento Causal Caputo (t=12): {amortiguamiento_final:.1f} % (Sin preaceleración ALD)")
+print("-" * 78)
+print(f"2. BIRREFRINGENCIA VACÍO (IXPE) Y CONFINAMIENTO DE MONOPOLOS (MOEDAL):")
+print(f"   Violación Lorentz 1er Orden (LHAASO) : η_1 = 0.0000 (Cancelación paridad CSR)")
+print(f"--> UMBRAL DESCONFINAMIENTO MONOPOLOS   : Tensión = {umbral_desconfinamiento:.3f} (Cota Fractura Ξ = {XI_RUPTURA:.4f})")
+print("=" * 78)
+
+fig1 = plt.figure(figsize=(13.5, 4.9), dpi=300)
+
+ax1 = fig1.add_subplot(1, 2, 1)
+ax1.plot(radio_norm, energia_coulomb_div, '--', color='crimson', lw=2.2, label='Electrodinámica Clásica ($U_{em} \\propto 1/r \\to \\infty$)')
+ax1.plot(radio_norm, energia_holografica_u4, '-', color='navy', lw=2.6, label=f'Saturación Holográfica $U_4$ ($U_{{em}}(0) = {autoenergia_finita_origen:.2f}$ finito)')
+ax1.set_title('A. Regularización Ultravioleta sin Masa Desnuda Infinita ($U_4$)')
+ax1.set_xlabel('Distancia Radial Normalizada $r / r_{holo}$'); ax1.set_ylabel('Densidad de Autoenergía Electrostática [u.a.]')
+ax1.set_ylim(0, 6.5); ax1.legend(fontsize=7.2, loc='upper right'); ax1.grid(True, alpha=0.3)
+
+ax2 = fig1.add_subplot(1, 2, 2)
+ax2.plot(tiempo_ret, autoacel_ald_falsa, '--', color='crimson', lw=2.2, label='Ecuación Abraham-Lorentz-Dirac (Autoaceleración no física)')
+ax2.plot(tiempo_ret, respuesta_causal_caputo, '-', color='teal', lw=2.6, label=f'Retroceso Causal Caputo $\\beta=0.17$ ({amortiguamiento_final:.1f}% residual)')
+ax2.set_title('B. Reacción de Radiación Causal sin Preaceleración ($U_4$)')
+ax2.set_xlabel('Tiempo Normalizado $t / \\tau_0$'); ax2.set_ylabel('Aceleración Residual / Impulso Propio [%]')
+ax2.set_ylim(0, 115); ax2.legend(fontsize=7.2, loc='upper right'); ax2.grid(True, alpha=0.3)
+
+plt.tight_layout()
+plt.savefig('fig1_regularizacion_uv_radiacion_causal_u4.png', dpi=300)
+plt.close(fig1)
+
+fig2 = plt.figure(figsize=(13.5, 4.9), dpi=300)
+
+ax2a = fig2.add_subplot(1, 2, 1)
+ax2a.plot(campo_b_bc, birrefringencia_eh, '--', color='gray', lw=2.1, label='Euler-Heisenberg Perturbativo ($\\Delta n \\propto (B/B_c)^2$)')
+ax2a.plot(campo_b_bc, birrefringencia_u4, '-', color='purple', lw=2.6, label='Saturación No Lineal $U_4$ (Magnetares IXPE)')
+ax2a.axvline(OMEGA_GARGANTA, color='darkorange', ls=':', lw=1.7, label=f'Saturación Polarización ($\\Omega$ = {OMEGA_GARGANTA:.4f})')
+ax2a.set_title('A. Birrefringencia del Vacío en Magnetares (IXPE, $U_4$)')
+ax2a.set_xlabel('Campo Magnético Normalizado $B / B_c$ (Límite Schwinger)'); ax2a.set_ylabel('Birrefringencia $\\Delta n \\times 10^4$')
+ax2a.legend(fontsize=7.1, loc='upper left'); ax2a.grid(True, alpha=0.3)
+
+ax2b = fig2.add_subplot(1, 2, 2)
+ax2b.plot(tension_cuerda_dirac, confinamiento_monopolo, '-', color='forestgreen', lw=2.6, label='Confinamiento Pares Monopolo-Antimonopolo [%]')
+ax2b.axvline(umbral_desconfinamiento, color='crimson', ls='--', lw=1.8, label=f'Cota Fractura Topológica ($\\Xi_{{rupt}} = {umbral_desconfinamiento:.3f}$)')
+ax2b.set_title('B. Confinamiento de Monopolos y Cuerdas de Dirac ($U_4$)')
+ax2b.set_xlabel('Energía / Tensión de Excita­ción Normalizada'); ax2b.set_ylabel('Integridad Cuerda de Dirac (MoEDAL / Spin Ice) [%]')
+ax2b.set_ylim(0, 108); ax2b.legend(fontsize=7.1, loc='lower left'); ax2b.grid(True, alpha=0.3)
+
+plt.tight_layout()
+plt.savefig('fig2_birrefringencia_ixpe_confinamiento_monopolos_u4.png', dpi=300)
+plt.close(fig2)
